@@ -1,0 +1,110 @@
+# Sketch of the deploy pipeline. It does not run until the repository variable
+# AZURE_DEPLOY_ENABLED is set to the string true. Required setup is in docs/AZURE.md.
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy to Azure
+    if: ${{ vars.AZURE_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      PACT_DO_NOT_TRACK: true
+      IMAGE_TAG: tasklist-api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Can I deploy this provider version?
+        env:
+          PACT_BROKER_BASE_URL: ${{ secrets.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PACT_BROKER_BASE_URL}" ]; then
+            echo "PACT_BROKER_BASE_URL is not set. Refusing to deploy without a can-i-deploy check."
+            exit 1
+          fi
+          # Install the Pact CLI (or use the pact-broker image) in a real pipeline.
+          # The provider version is the commit that published verification results.
+          echo "pact-broker can-i-deploy --pacticipant TaskList.Api --version ${GITHUB_SHA} --to-environment production"
+          docker run --rm \
+            -e PACT_BROKER_BASE_URL \
+            -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli:latest \
+            pact-broker can-i-deploy \
+              --pacticipant TaskList.Api \
+              --version "${GITHUB_SHA}" \
+              --to-environment production
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Ensure the resource group exists
+        run: |
+          az group create \
+            --name "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --location "${{ vars.AZURE_LOCATION }}"
+
+      - name: Deploy infrastructure with a placeholder image
+        uses: azure/arm-deploy@v2
+        with:
+          resourceGroupName: ${{ vars.AZURE_RESOURCE_GROUP }}
+          template: infra/main.bicep
+          deploymentName: tasklist-infra
+          parameters: >
+            namePrefix=${{ vars.AZURE_NAME_PREFIX }}
+            containerImage=mcr.microsoft.com/dotnet/samples:aspnetapp
+            enableHealthProbes=false
+            sqlAdminPassword=${{ secrets.SQL_ADMIN_PASSWORD }}
+
+      - name: Build and push the API image
+        run: |
+          set -euo pipefail
+          login_server="$(az deployment group show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name tasklist-infra \
+            --query properties.outputs.acrLoginServer.value -o tsv)"
+          registry="${login_server%%.*}"
+          az acr login --name "$registry"
+          docker build -t "${login_server}/${IMAGE_TAG}" .
+          docker push "${login_server}/${IMAGE_TAG}"
+          echo "IMAGE=${login_server}/${IMAGE_TAG}" >> "$GITHUB_ENV"
+
+      - name: Point the container app at the new image and enable probes
+        uses: azure/arm-deploy@v2
+        with:
+          resourceGroupName: ${{ vars.AZURE_RESOURCE_GROUP }}
+          template: infra/main.bicep
+          deploymentName: tasklist-infra
+          parameters: >
+            namePrefix=${{ vars.AZURE_NAME_PREFIX }}
+            containerImage=${{ env.IMAGE }}
+            enableHealthProbes=true
+            sqlAdminPassword=${{ secrets.SQL_ADMIN_PASSWORD }}
+
+      - name: Apply the Azure SQL bootstrap script
+        run: |
+          set -euo pipefail
+          server="$(az deployment group show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name tasklist-infra \
+            --query properties.outputs.sqlServerFqdn.value -o tsv)"
+          echo "Apply infra/sql/001_initial.sql to ${server}, database tasklist."
+          echo "The checked-in EF migration targets SQLite and must not be applied here."
+          echo "See docs/AZURE.md for sqlcmd / a SQL Server migration bundle."

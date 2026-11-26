@@ -1,0 +1,15 @@
+**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/*.db
+**/*.user
+**/TestResults
+tests
+docs
+infra
+pacts
+**/*.md
+.dockerignore
+Dockerfile

@@ -1,0 +1,32 @@
+@host = http://localhost:47231
+
+GET {{host}}/health
+Accept: application/json
+
+###
+
+GET {{host}}/tasks
+Accept: application/json
+
+###
+
+POST {{host}}/tasks
+Content-Type: application/json
+
+{
+  "title": "Write the factory guide",
+  "notes": "Keep it shorter than the code."
+}
+
+###
+
+PATCH {{host}}/tasks/{{taskId}}
+Content-Type: application/json
+
+{
+  "status": "doing"
+}
+
+###
+
+DELETE {{host}}/tasks/{{taskId}}

@@ -1,0 +1,41 @@
+name: Feature
+description: A change an agent can implement from a spec.
+title: "feat: "
+labels: ["feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be true when this is done, in one short paragraph.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable behaviour, including the tests that should exist.
+      placeholder: |
+        - [ ] GET /tasks?status=done returns only done tasks
+        - [ ] An unknown status returns 400
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: Nearby work the agent must not do in this change.
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: Contract impact
+      description: Does the JSON shape or a consumer call change? If yes, the consumer pact must be updated in the same change.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Files, current behaviour, and anything an agent would otherwise have to guess.

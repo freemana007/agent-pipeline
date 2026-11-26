@@ -1,0 +1,278 @@
+{
+  "consumer": {
+    "name": "TaskList.Client"
+  },
+  "interactions": [
+    {
+      "description": "a request for a task by id",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a task exists",
+          "params": {
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "notes": "",
+            "status": "todo",
+            "title": "Buy milk"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/tasks/3fa85f64-5717-4562-b3fc-2c963f66afa6"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "createdAt": "2026-01-01T00:00:00+00:00",
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "notes": "",
+            "status": "todo",
+            "title": "Buy milk",
+            "updatedAt": "2026-01-01T00:00:00+00:00"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^(todo|doing|done)$"
+                }
+              ]
+            },
+            "$.updatedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for a task that does not exist",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "no tasks exist"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/tasks/3fa85f64-5717-4562-b3fc-2c963f66afa6"
+      },
+      "response": {
+        "status": 404
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to create a task",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "no tasks exist"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "notes": "2 litres",
+            "title": "Buy milk"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "method": "POST",
+        "path": "/tasks"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "createdAt": "2026-01-01T00:00:00+00:00",
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "notes": "2 litres",
+            "status": "todo",
+            "title": "Buy milk",
+            "updatedAt": "2026-01-01T00:00:00+00:00"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.updatedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to list tasks when none exist",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "no tasks exist"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/tasks"
+      },
+      "response": {
+        "body": {
+          "content": [],
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request to list tasks when one exists",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a task exists",
+          "params": {
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "notes": "",
+            "status": "todo",
+            "title": "Buy milk"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/tasks"
+      },
+      "response": {
+        "body": {
+          "content": [
+            {
+              "createdAt": "2026-01-01T00:00:00+00:00",
+              "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+              "notes": "",
+              "status": "todo",
+              "title": "Buy milk",
+              "updatedAt": "2026-01-01T00:00:00+00:00"
+            }
+          ],
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$[0].createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$[0].status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^(todo|doing|done)$"
+                }
+              ]
+            },
+            "$[0].updatedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.4.27",
+      "models": "1.2.8"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "TaskList.Api"
+  }
+}

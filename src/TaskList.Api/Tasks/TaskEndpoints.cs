@@ -1,0 +1,158 @@
+using Microsoft.EntityFrameworkCore;
+
+using TaskList.Domain;
+using TaskList.Infrastructure;
+
+namespace TaskList.Api.Tasks;
+
+internal static class TaskEndpoints
+{
+    public static RouteGroupBuilder MapTaskEndpoints(this WebApplication app)
+    {
+        var group = app.MapGroup("/tasks")
+            .WithTags("Tasks");
+
+        group.MapGet("/", ListTasks)
+            .WithName("ListTasks")
+            .WithSummary("List tasks, oldest first.")
+            .Produces<IReadOnlyList<TaskResponse>>(StatusCodes.Status200OK);
+
+        group.MapPost("/", CreateTask)
+            .WithName("CreateTask")
+            .WithSummary("Create a task. Title is stored exactly as sent, including surrounding whitespace.")
+            .Produces<TaskResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem();
+
+        group.MapGet("/{id:guid}", GetTask)
+            .WithName("GetTask")
+            .WithSummary("Get one task by id.")
+            .Produces<TaskResponse>(StatusCodes.Status200OK)
+            .Produces<ErrorBody>(StatusCodes.Status404NotFound);
+
+        group.MapPatch("/{id:guid}", UpdateTask)
+            .WithName("UpdateTask")
+            .WithSummary("Update any of title, notes, or status.")
+            .Produces<TaskResponse>(StatusCodes.Status200OK)
+            .Produces<ErrorBody>(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem();
+
+        group.MapDelete("/{id:guid}", DeleteTask)
+            .WithName("DeleteTask")
+            .WithSummary("Delete a task.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ErrorBody>(StatusCodes.Status404NotFound);
+
+        return group;
+    }
+
+    private static async Task<IResult> ListTasks(TaskDbContext db, CancellationToken cancellationToken)
+    {
+        // SQLite cannot translate DateTimeOffset in ORDER BY. This list is the whole table.
+        var tasks = await db.Tasks.AsNoTracking().ToListAsync(cancellationToken);
+        var ordered = tasks
+            .OrderBy(task => task.CreatedAt)
+            .ThenBy(task => task.Id)
+            .Select(TaskResponse.From)
+            .ToList();
+
+        return Results.Ok(ordered);
+    }
+
+    private static async Task<IResult> CreateTask(
+        CreateTaskRequest request,
+        TaskDbContext db,
+        TimeProvider time,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        var errors = TaskValidation.ValidateCreate(request.Title, request.Notes);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        var now = time.GetUtcNow();
+        var item = new TaskItem
+        {
+            Id = Guid.NewGuid(),
+            Title = request.Title!,
+            Notes = request.Notes ?? string.Empty,
+            Status = request.Status ?? TaskState.Todo,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        db.Tasks.Add(item);
+        await db.SaveChangesAsync(cancellationToken);
+        TaskLog.Created(loggerFactory.CreateLogger("TaskList.Api.Tasks"), item.Id, item.Status);
+        return Results.Created($"/tasks/{item.Id}", TaskResponse.From(item));
+    }
+
+    private static async Task<IResult> GetTask(Guid id, TaskDbContext db, CancellationToken cancellationToken)
+    {
+        var item = await db.Tasks.AsNoTracking().FirstOrDefaultAsync(task => task.Id == id, cancellationToken);
+        return item is null
+            ? Results.NotFound(new ErrorBody("Task not found."))
+            : Results.Ok(TaskResponse.From(item));
+    }
+
+    private static async Task<IResult> UpdateTask(
+        Guid id,
+        UpdateTaskRequest request,
+        TaskDbContext db,
+        TimeProvider time,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        var anyField = request.Title is not null || request.Notes is not null || request.Status is not null;
+        var errors = TaskValidation.ValidateUpdate(request.Title, request.Notes, anyField);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        var item = await db.Tasks.FirstOrDefaultAsync(task => task.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return Results.NotFound(new ErrorBody("Task not found."));
+        }
+
+        if (request.Title is not null)
+        {
+            item.Title = request.Title;
+        }
+
+        if (request.Notes is not null)
+        {
+            item.Notes = request.Notes;
+        }
+
+        if (request.Status is not null)
+        {
+            item.Status = request.Status.Value;
+        }
+
+        item.UpdatedAt = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        TaskLog.Updated(loggerFactory.CreateLogger("TaskList.Api.Tasks"), item.Id);
+        return Results.Ok(TaskResponse.From(item));
+    }
+
+    private static async Task<IResult> DeleteTask(
+        Guid id,
+        TaskDbContext db,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
+    {
+        var item = await db.Tasks.FirstOrDefaultAsync(task => task.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return Results.NotFound(new ErrorBody("Task not found."));
+        }
+
+        db.Tasks.Remove(item);
+        await db.SaveChangesAsync(cancellationToken);
+        TaskLog.Deleted(loggerFactory.CreateLogger("TaskList.Api.Tasks"), item.Id);
+        return Results.NoContent();
+    }
+}
