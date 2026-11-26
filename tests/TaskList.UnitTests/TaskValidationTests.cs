@@ -60,6 +60,41 @@ public class TaskValidationTests
     }
 
     [Fact]
+    public void Status_filter_is_absent_when_the_query_is_omitted()
+    {
+        var errors = TaskValidation.ValidateStatusFilter(null, out var status);
+
+        Assert.Empty(errors);
+        Assert.Null(status);
+    }
+
+    [Theory]
+    [InlineData("todo", TaskState.Todo)]
+    [InlineData("doing", TaskState.Doing)]
+    [InlineData("done", TaskState.Done)]
+    [InlineData("DONE", TaskState.Done)]
+    public void Status_filter_accepts_the_three_status_names(string text, TaskState expected)
+    {
+        var errors = TaskValidation.ValidateStatusFilter(text, out var status);
+
+        Assert.Empty(errors);
+        Assert.Equal(expected, status);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("later")]
+    [InlineData("1")]
+    public void Status_filter_rejects_anything_else(string text)
+    {
+        var errors = TaskValidation.ValidateStatusFilter(text, out var status);
+
+        Assert.Null(status);
+        Assert.Equal("Status must be todo, doing, or done.", Assert.Single(errors["status"]));
+    }
+
+    [Fact]
     public void Update_validates_a_provided_title_and_ignores_an_omitted_one()
     {
         var omitted = TaskValidation.ValidateUpdate(title: null, notes: "later", anyFieldSet: true);

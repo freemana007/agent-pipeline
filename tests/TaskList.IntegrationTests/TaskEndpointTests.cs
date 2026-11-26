@@ -145,6 +145,75 @@ public class TaskEndpointTests
     }
 
     [Fact]
+    public async Task List_without_a_status_query_returns_every_state_oldest_first()
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+
+        var todo = await CreateAsync(client, "Todo", "todo");
+        var doing = await CreateAsync(client, "Doing", "doing");
+        var done = await CreateAsync(client, "Done", "done");
+
+        var listed = await client.GetFromJsonAsync<List<TaskBody>>("/tasks");
+
+        Assert.NotNull(listed);
+        Assert.Equal([todo.Id, doing.Id, done.Id], listed.Select(task => task.Id).ToArray());
+    }
+
+    [Fact]
+    public async Task List_filters_each_status_and_keeps_oldest_first()
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+
+        var olderTodo = await CreateAsync(client, "Older todo", "todo");
+        var doing = await CreateAsync(client, "Doing", "doing");
+        var newerTodo = await CreateAsync(client, "Newer todo", "todo");
+        var done = await CreateAsync(client, "Done", "done");
+
+        var todos = await client.GetFromJsonAsync<List<TaskBody>>("/tasks?status=todo");
+        var doingTasks = await client.GetFromJsonAsync<List<TaskBody>>("/tasks?status=doing");
+        var doneTasks = await client.GetFromJsonAsync<List<TaskBody>>("/tasks?status=DONE");
+
+        Assert.NotNull(todos);
+        Assert.Equal([olderTodo.Id, newerTodo.Id], todos.Select(task => task.Id).ToArray());
+        Assert.Equal(doing.Id, Assert.Single(doingTasks!).Id);
+        Assert.Equal(done.Id, Assert.Single(doneTasks!).Id);
+        Assert.DoesNotContain(todos, task => task.Id == doing.Id || task.Id == done.Id);
+    }
+
+    [Fact]
+    public async Task List_filter_with_no_matches_returns_an_empty_array()
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+        await CreateAsync(client, "Still todo", "todo");
+
+        var response = await client.GetAsync("/tasks?status=done");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("[]", body.Trim());
+    }
+
+    [Theory]
+    [InlineData("later")]
+    [InlineData("")]
+    [InlineData("1")]
+    public async Task List_rejects_a_status_query_that_is_not_a_task_state(string status)
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/tasks?status=" + Uri.EscapeDataString(status));
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("\"status\"", body, StringComparison.Ordinal);
+        Assert.Contains("Status must be todo, doing, or done.", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Provider_state_endpoint_is_hidden_unless_contract_tests_ask_for_it()
     {
         await using var factory = new TaskApiFactory();
@@ -155,9 +224,14 @@ public class TaskEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private static async Task<TaskBody> CreateAsync(HttpClient client, string title)
+    private static Task<TaskBody> CreateAsync(HttpClient client, string title)
     {
-        var response = await client.PostAsJsonAsync("/tasks", new { title });
+        return CreateAsync(client, title, status: null);
+    }
+
+    private static async Task<TaskBody> CreateAsync(HttpClient client, string title, string? status)
+    {
+        var response = await client.PostAsJsonAsync("/tasks", new { title, status });
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<TaskBody>();
         return body ?? throw new InvalidOperationException("Expected a task body.");

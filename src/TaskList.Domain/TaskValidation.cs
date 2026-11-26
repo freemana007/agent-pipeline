@@ -9,12 +9,42 @@ public static class TaskValidation
 
     public const int MaxNotesLength = 2000;
 
+    private static readonly Dictionary<string, TaskState> StatusFilters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["todo"] = TaskState.Todo,
+        ["doing"] = TaskState.Doing,
+        ["done"] = TaskState.Done,
+    };
+
     public static Dictionary<string, string[]> ValidateCreate(string? title, string? notes)
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         ValidateTitle(title, errors);
         ValidateNotes(notes, errors);
         return Freeze(errors);
+    }
+
+    /// <summary>
+    /// A null query means "no filter". Any other value must be todo, doing, or done, ignoring case.
+    /// </summary>
+    public static Dictionary<string, string[]> ValidateStatusFilter(string? status, out TaskState? value)
+    {
+        value = null;
+        if (status is null)
+        {
+            return new Dictionary<string, string[]>(StringComparer.Ordinal);
+        }
+
+        if (StatusFilters.TryGetValue(status, out var parsed))
+        {
+            value = parsed;
+            return new Dictionary<string, string[]>(StringComparer.Ordinal);
+        }
+
+        return new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["status"] = ["Status must be todo, doing, or done."],
+        };
     }
 
     public static Dictionary<string, string[]> ValidateUpdate(string? title, string? notes, bool anyFieldSet)

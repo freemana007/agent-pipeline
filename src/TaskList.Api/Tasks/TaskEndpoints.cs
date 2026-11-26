@@ -14,8 +14,9 @@ internal static class TaskEndpoints
 
         group.MapGet("/", ListTasks)
             .WithName("ListTasks")
-            .WithSummary("List tasks, oldest first.")
-            .Produces<IReadOnlyList<TaskResponse>>(StatusCodes.Status200OK);
+            .WithSummary("List tasks, oldest first. Optional status query: todo, doing, or done.")
+            .Produces<IReadOnlyList<TaskResponse>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
 
         group.MapPost("/", CreateTask)
             .WithName("CreateTask")
@@ -45,10 +46,22 @@ internal static class TaskEndpoints
         return group;
     }
 
-    private static async Task<IResult> ListTasks(TaskDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> ListTasks(string? status, TaskDbContext db, CancellationToken cancellationToken)
     {
-        // SQLite cannot translate DateTimeOffset in ORDER BY. This list is the whole table.
-        var tasks = await db.Tasks.AsNoTracking().ToListAsync(cancellationToken);
+        var errors = TaskValidation.ValidateStatusFilter(status, out var statusFilter);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        var query = db.Tasks.AsNoTracking();
+        if (statusFilter is TaskState required)
+        {
+            query = query.Where(task => task.Status == required);
+        }
+
+        // SQLite cannot translate DateTimeOffset in ORDER BY. Sort the filtered rows in memory.
+        var tasks = await query.ToListAsync(cancellationToken);
         var ordered = tasks
             .OrderBy(task => task.CreatedAt)
             .ThenBy(task => task.Id)
