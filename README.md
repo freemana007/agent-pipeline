@@ -39,11 +39,11 @@ idea -> spec -> branch -> CI (format, build, test, Pact) -> review -> merge
 
 Read [docs/FACTORY.md](docs/FACTORY.md) for the full loop, including triage, the daily digest, and failing-build alerts. [AGENTS.md](AGENTS.md) is the rule sheet an agent must follow. [CONTRIBUTING.md](CONTRIBUTING.md) is how to review the code an agent writes.
 
-Three specs are ready to pick up. They are written in the same shape as the GitHub issue forms under `.github/ISSUE_TEMPLATE/`:
+Status filtering is implemented. Two specs are still open, in the same shape as the GitHub issue forms under `.github/ISSUE_TEMPLATE/`:
 
 | Spec | Kind | What it adds |
 | --- | --- | --- |
-| [docs/tasks/001-filter-tasks-by-status.md](docs/tasks/001-filter-tasks-by-status.md) | Feature | `GET /tasks?status=` |
+| [docs/tasks/001-filter-tasks-by-status.md](docs/tasks/001-filter-tasks-by-status.md) | Feature | Done. `GET /tasks?status=` |
 | [docs/tasks/002-task-due-dates.md](docs/tasks/002-task-due-dates.md) | Feature | Optional `dueOn`, plus `GET /tasks?overdue=true` |
 | [docs/tasks/003-trim-task-titles.md](docs/tasks/003-trim-task-titles.md) | Bug | Titles keep surrounding whitespace today |
 
@@ -74,7 +74,7 @@ The consumer tests rewrite `pacts/TaskList.Client-TaskList.Api.json`. The last C
 | GET | `/` | Service index |
 | GET | `/health/live` | Process is up. Does not touch the database |
 | GET | `/health/ready`, `/health` | Database check included |
-| GET | `/tasks` | All tasks, oldest first |
+| GET | `/tasks` | All tasks, oldest first. Optional `?status=todo`, `doing`, or `done` |
 | POST | `/tasks` | Create. Returns 201 and a `Location` header |
 | GET | `/tasks/{id}` | One task, or 404 |
 | PATCH | `/tasks/{id}` | Update any of `title`, `notes`, `status` |
