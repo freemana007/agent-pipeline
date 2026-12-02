@@ -20,7 +20,7 @@ internal static class TaskEndpoints
 
         group.MapPost("/", CreateTask)
             .WithName("CreateTask")
-            .WithSummary("Create a task. Title is stored exactly as sent, including surrounding whitespace.")
+            .WithSummary("Create a task. Leading and trailing whitespace is trimmed from the title.")
             .Produces<TaskResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem();
 
@@ -78,7 +78,8 @@ internal static class TaskEndpoints
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
-        var errors = TaskValidation.ValidateCreate(request.Title, request.Notes);
+        var title = TaskValidation.NormalizeTitle(request.Title);
+        var errors = TaskValidation.ValidateCreate(title, request.Notes);
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -88,7 +89,7 @@ internal static class TaskEndpoints
         var item = new TaskItem
         {
             Id = Guid.NewGuid(),
-            Title = request.Title!,
+            Title = title!,
             Notes = request.Notes ?? string.Empty,
             Status = request.Status ?? TaskState.Todo,
             CreatedAt = now,
@@ -118,7 +119,8 @@ internal static class TaskEndpoints
         CancellationToken cancellationToken)
     {
         var anyField = request.Title is not null || request.Notes is not null || request.Status is not null;
-        var errors = TaskValidation.ValidateUpdate(request.Title, request.Notes, anyField);
+        var title = TaskValidation.NormalizeTitle(request.Title);
+        var errors = TaskValidation.ValidateUpdate(title, request.Notes, anyField);
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -130,9 +132,9 @@ internal static class TaskEndpoints
             return Results.NotFound(new ErrorBody("Task not found."));
         }
 
-        if (request.Title is not null)
+        if (title is not null)
         {
-            item.Title = request.Title;
+            item.Title = title;
         }
 
         if (request.Notes is not null)

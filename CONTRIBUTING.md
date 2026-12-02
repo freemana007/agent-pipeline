@@ -14,7 +14,7 @@ Use the pull request template as the agenda. If a box is ticked and the diff doe
 
 ## What to look for
 
-**Tests that got quieter.** A deleted `[Fact]`, a removed `Assert`, a broader `Assert.Contains`, or a new `[Fact(Skip = ...)]` needs a reason in the pull request. "It failed" is not a reason. The whitespace test `Create_preserves_surrounding_whitespace_in_titles` may change when titles start being trimmed. It should not disappear.
+**Tests that got quieter.** A deleted `[Fact]`, a removed `Assert`, a broader `Assert.Contains`, or a new `[Fact(Skip = ...)]` needs a reason in the pull request. "It failed" is not a reason. The whitespace test `Create_trims_surrounding_whitespace_in_titles` (formerly `Create_preserves_surrounding_whitespace_in_titles`, changed by task 003) locks in title trimming. It should not disappear.
 
 **Scope.** The spec names out-of-scope work so the review can see it. Extra endpoints, a new package, a renamed public type, or a refactor of unrelated files goes back unless the spec asked for it.
 
