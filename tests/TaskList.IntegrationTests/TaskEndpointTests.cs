@@ -59,8 +59,9 @@ public class TaskEndpointTests
         Assert.True(listed[0].CreatedAt < listed[1].CreatedAt);
     }
 
+    // Task 003: this test used to lock in untrimmed titles. It now locks in trimming.
     [Fact]
-    public async Task Create_preserves_surrounding_whitespace_in_titles()
+    public async Task Create_trims_surrounding_whitespace_in_titles()
     {
         await using var factory = new TaskApiFactory();
         using var client = factory.CreateClient();
@@ -69,7 +70,73 @@ public class TaskEndpointTests
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = await response.Content.ReadFromJsonAsync<TaskBody>();
-        Assert.Equal("  Buy milk  ", created!.Title);
+        Assert.Equal("Buy milk", created!.Title);
+
+        var fetched = await client.GetFromJsonAsync<TaskBody>($"/tasks/{created.Id}");
+        Assert.Equal("Buy milk", fetched!.Title);
+    }
+
+    [Fact]
+    public async Task Update_trims_surrounding_whitespace_in_titles()
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+        var created = await CreateAsync(client, "Buy milk");
+
+        var response = await client.PatchAsJsonAsync($"/tasks/{created.Id}", new { title = "  Buy oat milk \t" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = await response.Content.ReadFromJsonAsync<TaskBody>();
+        Assert.Equal("Buy oat milk", updated!.Title);
+
+        var fetched = await client.GetFromJsonAsync<TaskBody>($"/tasks/{created.Id}");
+        Assert.Equal("Buy oat milk", fetched!.Title);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Update_rejects_a_blank_title(string title)
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+        var created = await CreateAsync(client, "Keep");
+
+        var response = await client.PatchAsJsonAsync($"/tasks/{created.Id}", new { title });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Title is required.", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Title_length_limit_applies_to_the_trimmed_title()
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+        var atLimit = new string('a', 120);
+
+        var accepted = await client.PostAsJsonAsync("/tasks", new { title = $"   {atLimit}   " });
+        var rejected = await client.PostAsJsonAsync("/tasks", new { title = $"   {atLimit}b   " });
+
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+        Assert.Equal(atLimit, (await accepted.Content.ReadFromJsonAsync<TaskBody>())!.Title);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+    }
+
+    [Fact]
+    public async Task Notes_keep_surrounding_whitespace()
+    {
+        await using var factory = new TaskApiFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/tasks", new { title = "Buy milk", notes = "  two litres  " });
+        var created = await response.Content.ReadFromJsonAsync<TaskBody>();
+        var patched = await client.PatchAsJsonAsync($"/tasks/{created!.Id}", new { notes = "  one litre  " });
+        var updated = await patched.Content.ReadFromJsonAsync<TaskBody>();
+
+        Assert.Equal("  two litres  ", created.Notes);
+        Assert.Equal("  one litre  ", updated!.Notes);
     }
 
     [Theory]

@@ -41,6 +41,34 @@ public class TaskValidationTests
         Assert.Empty(errors);
     }
 
+    [Theory]
+    [InlineData("  Buy milk  ", "Buy milk")]
+    [InlineData("\tBuy milk\n", "Buy milk")]
+    [InlineData("Buy  milk", "Buy  milk")]
+    [InlineData(null, null)]
+    public void Normalize_title_trims_only_the_ends(string? title, string? expected)
+    {
+        Assert.Equal(expected, TaskValidation.NormalizeTitle(title));
+    }
+
+    [Fact]
+    public void Create_measures_the_length_limit_after_trimming()
+    {
+        var atLimit = "  " + new string('a', TaskValidation.MaxTitleLength) + "  ";
+        var overLimit = "  " + new string('a', TaskValidation.MaxTitleLength + 1) + "  ";
+
+        Assert.Empty(TaskValidation.ValidateCreate(atLimit, null));
+        Assert.Contains("120", Assert.Single(TaskValidation.ValidateCreate(overLimit, null)["title"]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Update_measures_the_length_limit_after_trimming()
+    {
+        var atLimit = " " + new string('a', TaskValidation.MaxTitleLength) + " ";
+
+        Assert.Empty(TaskValidation.ValidateUpdate(atLimit, notes: null, anyFieldSet: true));
+    }
+
     [Fact]
     public void Create_rejects_notes_that_are_too_long()
     {

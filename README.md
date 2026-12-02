@@ -93,9 +93,9 @@ A task looks like this:
 }
 ```
 
-`status` is `todo`, `doing`, or `done`. Create requires a title of 1 to 120 characters that is not only whitespace. Notes are optional and capped at 2000 characters. Omitted notes are stored as `""`. Status defaults to `todo`.
+`status` is `todo`, `doing`, or `done`. Create requires a title that is 1 to 120 characters after leading and trailing whitespace is trimmed. Notes are optional and capped at 2000 characters. Omitted notes are stored as `""`. Status defaults to `todo`.
 
-Titles are stored exactly as sent. `"  Buy milk  "` is a different string from `"Buy milk"`. That is intentional current behaviour and the subject of [task 003](docs/tasks/003-trim-task-titles.md).
+Titles are trimmed on create and update, so `"  Buy milk  "` is stored as `"Buy milk"`. Internal spaces are kept. Notes are stored exactly as sent. See [task 003](docs/tasks/003-trim-task-titles.md).
 
 Validation failures are `400` problem details. An unknown id is `404` with `{ "error": "Task not found." }`. A non-guid id is also `404`.
 

@@ -1,7 +1,7 @@
 namespace TaskList.Domain;
 
 /// <summary>
-/// Rules for task titles and notes. Titles are not trimmed: surrounding whitespace is stored as sent.
+/// Rules for task titles and notes. Titles are trimmed before they are validated and stored. Notes are kept as sent.
 /// </summary>
 public static class TaskValidation
 {
@@ -15,6 +15,11 @@ public static class TaskValidation
         ["doing"] = TaskState.Doing,
         ["done"] = TaskState.Done,
     };
+
+    /// <summary>
+    /// Removes leading and trailing whitespace from a title. Internal spacing is kept. Null stays null.
+    /// </summary>
+    public static string? NormalizeTitle(string? title) => title?.Trim();
 
     public static Dictionary<string, string[]> ValidateCreate(string? title, string? notes)
     {
@@ -76,7 +81,7 @@ public static class TaskValidation
             return;
         }
 
-        if (title.Length > MaxTitleLength)
+        if (title.Trim().Length > MaxTitleLength)
         {
             Add(errors, "title", $"Title must be {MaxTitleLength} characters or fewer.");
         }

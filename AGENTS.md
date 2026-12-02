@@ -64,7 +64,7 @@ git diff --exit-code -- pacts
 
 ## You must not
 
-- Delete a test, skip a test, or weaken an assertion to make CI pass. If a spec changes behaviour that a test locks in, update that test to the new behaviour and say why. `Create_preserves_surrounding_whitespace_in_titles` is the current lock for untrimmed titles. Task 003 updates it. It does not get deleted.
+- Delete a test, skip a test, or weaken an assertion to make CI pass. If a spec changes behaviour that a test locks in, update that test to the new behaviour and say why. `Create_trims_surrounding_whitespace_in_titles` locks in title trimming. Task 003 changed it from the old untrimmed-title lock. Change it only if a spec changes that behaviour.
 - Change the public JSON contract without updating the consumer pact in the same change. The provider test reads the committed pact. A green provider test against a stale pact is not a pass.
 - Edit `.github/workflows/ci.yml` to skip format, the migration check, tests, or the pact diff.
 - Commit secrets, `.db` files, connection strings that contain a password, or a real value for `sqlAdminPassword`.
