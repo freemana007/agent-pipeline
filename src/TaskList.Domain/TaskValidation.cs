@@ -1,13 +1,17 @@
+using System.Globalization;
+
 namespace TaskList.Domain;
 
 /// <summary>
-/// Rules for task titles and notes. Titles are trimmed before they are validated and stored. Notes are kept as sent.
+/// Rules for task titles, notes, due dates, and list queries. Titles are trimmed before they are validated and stored. Notes are kept as sent.
 /// </summary>
 public static class TaskValidation
 {
     public const int MaxTitleLength = 120;
 
     public const int MaxNotesLength = 2000;
+
+    private const string DueOnFormat = "yyyy-MM-dd";
 
     private static readonly Dictionary<string, TaskState> StatusFilters = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -21,12 +25,62 @@ public static class TaskValidation
     /// </summary>
     public static string? NormalizeTitle(string? title) => title?.Trim();
 
-    public static Dictionary<string, string[]> ValidateCreate(string? title, string? notes)
+    public static Dictionary<string, string[]> ValidateCreate(string? title, string? notes, string? dueOn = null)
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         ValidateTitle(title, errors);
         ValidateNotes(notes, errors);
+        ValidateDueOn(dueOn, errors);
         return Freeze(errors);
+    }
+
+    /// <summary>
+    /// Parses a due date that has already passed validation. The only accepted form is YYYY-MM-DD.
+    /// </summary>
+    public static DateOnly ParseDueOn(string dueOn)
+    {
+        return DateOnly.ParseExact(dueOn, DueOnFormat, CultureInfo.InvariantCulture, DateTimeStyles.None);
+    }
+
+    /// <summary>
+    /// A null query or "false" means "no overdue filter". "true" means overdue tasks only. Case is ignored.
+    /// </summary>
+    public static Dictionary<string, string[]> ValidateOverdueFilter(string? overdue, out bool value)
+    {
+        value = false;
+        if (overdue is null || string.Equals(overdue, "false", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Dictionary<string, string[]>(StringComparer.Ordinal);
+        }
+
+        if (string.Equals(overdue, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            value = true;
+            return new Dictionary<string, string[]>(StringComparer.Ordinal);
+        }
+
+        return new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["overdue"] = ["Overdue must be true or false."],
+        };
+    }
+
+    /// <summary>
+    /// Validates both list query parameters and reports every problem in one response.
+    /// </summary>
+    public static Dictionary<string, string[]> ValidateListQuery(
+        string? status,
+        string? overdue,
+        out TaskState? statusFilter,
+        out bool overdueOnly)
+    {
+        var errors = ValidateStatusFilter(status, out statusFilter);
+        foreach (var pair in ValidateOverdueFilter(overdue, out overdueOnly))
+        {
+            errors[pair.Key] = pair.Value;
+        }
+
+        return errors;
     }
 
     /// <summary>
@@ -52,7 +106,7 @@ public static class TaskValidation
         };
     }
 
-    public static Dictionary<string, string[]> ValidateUpdate(string? title, string? notes, bool anyFieldSet)
+    public static Dictionary<string, string[]> ValidateUpdate(string? title, string? notes, bool anyFieldSet, string? dueOn = null)
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         if (!anyFieldSet)
@@ -69,6 +123,8 @@ public static class TaskValidation
         {
             ValidateNotes(notes, errors);
         }
+
+        ValidateDueOn(dueOn, errors);
 
         return Freeze(errors);
     }
@@ -92,6 +148,15 @@ public static class TaskValidation
         if (notes is not null && notes.Length > MaxNotesLength)
         {
             Add(errors, "notes", $"Notes must be {MaxNotesLength} characters or fewer.");
+        }
+    }
+
+    private static void ValidateDueOn(string? dueOn, Dictionary<string, List<string>> errors)
+    {
+        if (dueOn is not null
+            && !DateOnly.TryParseExact(dueOn, DueOnFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        {
+            Add(errors, "dueOn", "Due date must be a calendar date in YYYY-MM-DD form.");
         }
     }
 

@@ -14,13 +14,13 @@ internal static class TaskEndpoints
 
         group.MapGet("/", ListTasks)
             .WithName("ListTasks")
-            .WithSummary("List tasks, oldest first. Optional status query: todo, doing, or done.")
+            .WithSummary("List tasks, oldest first. Optional queries: status (todo, doing, or done) and overdue (true or false).")
             .Produces<IReadOnlyList<TaskResponse>>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
 
         group.MapPost("/", CreateTask)
             .WithName("CreateTask")
-            .WithSummary("Create a task. Leading and trailing whitespace is trimmed from the title.")
+            .WithSummary("Create a task. Leading and trailing whitespace is trimmed from the title. dueOn is an optional YYYY-MM-DD date.")
             .Produces<TaskResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem();
 
@@ -32,7 +32,7 @@ internal static class TaskEndpoints
 
         group.MapPatch("/{id:guid}", UpdateTask)
             .WithName("UpdateTask")
-            .WithSummary("Update any of title, notes, or status.")
+            .WithSummary("Update any of title, notes, status, or dueOn. Send dueOn as null to clear it; omit it to leave it unchanged.")
             .Produces<TaskResponse>(StatusCodes.Status200OK)
             .Produces<ErrorBody>(StatusCodes.Status404NotFound)
             .ProducesValidationProblem();
@@ -46,9 +46,14 @@ internal static class TaskEndpoints
         return group;
     }
 
-    private static async Task<IResult> ListTasks(string? status, TaskDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> ListTasks(
+        string? status,
+        string? overdue,
+        TaskDbContext db,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
-        var errors = TaskValidation.ValidateStatusFilter(status, out var statusFilter);
+        var errors = TaskValidation.ValidateListQuery(status, overdue, out var statusFilter, out var overdueOnly);
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -58,6 +63,12 @@ internal static class TaskEndpoints
         if (statusFilter is TaskState required)
         {
             query = query.Where(task => task.Status == required);
+        }
+
+        if (overdueOnly)
+        {
+            var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+            query = query.Where(TaskQueries.Overdue(today));
         }
 
         // SQLite cannot translate DateTimeOffset in ORDER BY. Sort the filtered rows in memory.
@@ -79,7 +90,8 @@ internal static class TaskEndpoints
         CancellationToken cancellationToken)
     {
         var title = TaskValidation.NormalizeTitle(request.Title);
-        var errors = TaskValidation.ValidateCreate(title, request.Notes);
+        var dueOn = DueOnField.Text(request.DueOn);
+        var errors = TaskValidation.ValidateCreate(title, request.Notes, dueOn);
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -92,6 +104,7 @@ internal static class TaskEndpoints
             Title = title!,
             Notes = request.Notes ?? string.Empty,
             Status = request.Status ?? TaskState.Todo,
+            DueOn = dueOn is null ? null : TaskValidation.ParseDueOn(dueOn),
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -118,9 +131,11 @@ internal static class TaskEndpoints
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
-        var anyField = request.Title is not null || request.Notes is not null || request.Status is not null;
+        var dueOnPresent = DueOnField.IsPresent(request.DueOn);
+        var anyField = request.Title is not null || request.Notes is not null || request.Status is not null || dueOnPresent;
         var title = TaskValidation.NormalizeTitle(request.Title);
-        var errors = TaskValidation.ValidateUpdate(title, request.Notes, anyField);
+        var dueOn = DueOnField.Text(request.DueOn);
+        var errors = TaskValidation.ValidateUpdate(title, request.Notes, anyField, dueOn);
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -145,6 +160,11 @@ internal static class TaskEndpoints
         if (request.Status is not null)
         {
             item.Status = request.Status.Value;
+        }
+
+        if (dueOnPresent)
+        {
+            item.DueOn = dueOn is null ? null : TaskValidation.ParseDueOn(dueOn);
         }
 
         item.UpdatedAt = time.GetUtcNow();

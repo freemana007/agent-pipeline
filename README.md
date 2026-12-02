@@ -74,10 +74,10 @@ The consumer tests rewrite `pacts/TaskList.Client-TaskList.Api.json`. The last C
 | GET | `/` | Service index |
 | GET | `/health/live` | Process is up. Does not touch the database |
 | GET | `/health/ready`, `/health` | Database check included |
-| GET | `/tasks` | All tasks, oldest first. Optional `?status=todo`, `doing`, or `done` |
+| GET | `/tasks` | All tasks, oldest first. Optional `?status=todo`, `doing`, or `done`, and `?overdue=true` or `false`. Both together means both must match |
 | POST | `/tasks` | Create. Returns 201 and a `Location` header |
 | GET | `/tasks/{id}` | One task, or 404 |
-| PATCH | `/tasks/{id}` | Update any of `title`, `notes`, `status` |
+| PATCH | `/tasks/{id}` | Update any of `title`, `notes`, `status`, `dueOn` |
 | DELETE | `/tasks/{id}` | 204, or 404 |
 
 A task looks like this:
@@ -89,13 +89,18 @@ A task looks like this:
   "notes": "",
   "status": "todo",
   "createdAt": "2026-01-01T00:00:01+00:00",
-  "updatedAt": "2026-01-01T00:00:01+00:00"
+  "updatedAt": "2026-01-01T00:00:01+00:00",
+  "dueOn": null
 }
 ```
 
 `status` is `todo`, `doing`, or `done`. Create requires a title that is 1 to 120 characters after leading and trailing whitespace is trimmed. Notes are optional and capped at 2000 characters. Omitted notes are stored as `""`. Status defaults to `todo`.
 
 Titles are trimmed on create and update, so `"  Buy milk  "` is stored as `"Buy milk"`. Internal spaces are kept. Notes are stored exactly as sent. See [task 003](docs/tasks/003-trim-task-titles.md).
+
+`dueOn` is an optional calendar date, `"YYYY-MM-DD"`, or `null`. On create, omitting it means `null`. On `PATCH`, a date sets it, `null` clears it, and leaving the property out keeps the current value. Anything that is not a real calendar date in that form is a `400` naming `dueOn`.
+
+A task is overdue when its `dueOn` is before today's UTC date and its status is not `done`. Tasks without a `dueOn` are never overdue. `?overdue=` accepts only `true` or `false`; anything else is a `400`. See [task 002](docs/tasks/002-task-due-dates.md).
 
 Validation failures are `400` problem details. An unknown id is `404` with `{ "error": "Task not found." }`. A non-guid id is also `404`.
 
