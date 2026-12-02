@@ -32,7 +32,7 @@ Each box has an owner and an artefact.
 | --- | --- | --- |
 | Idea | Anyone | A sentence in chat or a ticket |
 | Spec | A person, sometimes with an agent's help | Issue form, or a file in `docs/tasks/` |
-| Build | The agent | A branch and a pull request |
+| Build | Claude, started by the `ready` label | A `claude/` branch, then a pull request a person opens from the agent's link |
 | CI | GitHub Actions | `.github/workflows/ci.yml` |
 | Review | A person | `CONTRIBUTING.md` and the PR template |
 | Contract gate | Pact Broker or PactFlow | `can-i-deploy` in `.github/workflows/cd.yml` |
@@ -42,6 +42,30 @@ Each box has an owner and an artefact.
 The spec is the unit of work. It has a goal, acceptance criteria, and an out-of-scope list. The issue forms in `.github/ISSUE_TEMPLATE/` use those headings. The three files in `docs/tasks/` are examples an agent can pick up without waiting for GitHub.
 
 `AGENTS.md` tells the agent how to build, what done means, and what it must not do. The important prohibitions are: do not delete or weaken tests to go green, and do not change the JSON contract without updating the consumer pact.
+
+## Starting the agent
+
+`.github/workflows/claude.yml` runs Claude Code in GitHub Actions. It starts in two ways:
+
+1. **The `ready` label on an issue.** Adding `ready` is how a person says "I have read this spec and I accept it." Claude takes the issue as the spec, follows `AGENTS.md`, runs the same checks as CI, and pushes a `claude/issue-<number>-...` branch. It replies on the issue with a link that opens the pull request, plus a description written from the PR template. Opening the pull request from that link is the person's next step, and it starts CI.
+2. **`@claude` in a comment** on an issue or pull request, for example `@claude CI is red on this pull request, fix it`. On an open pull request, Claude pushes to that pull request's branch.
+
+Only people with write access can start it. The action ignores labels and mentions from anyone else, which matters because this repository is public. The issue text is still input from whoever wrote it, which is why `ready` is applied by a person who has read it. Claude cannot approve pull requests and is told never to merge them. Branch protection on `main` requires CI to pass either way. Its commits come from the Claude GitHub App, not from a person's account. One run per issue or pull request happens at a time.
+
+The labels:
+
+| Label | Meaning |
+| --- | --- |
+| `needs-spec` | The idea is not yet a spec an agent can build. Triage drafts one. |
+| `ready` | A person accepted the spec. Adding it starts the agent. |
+| `bug`, `feature` | Set by the issue forms. |
+
+### One-time setup
+
+1. Install the Claude GitHub App on this repository: https://github.com/apps/claude
+2. On a machine with a Claude Pro or Max plan, run `claude setup-token`. Save the token as the repository secret `CLAUDE_CODE_OAUTH_TOKEN` (Settings → Secrets and variables → Actions). Agent runs count against that plan's usage.
+
+Until both are done, adding `ready` starts a run that fails at the Claude step. Nothing else breaks.
 
 ## What CI actually checks
 
