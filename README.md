@@ -45,7 +45,7 @@ Status filtering is implemented. Two specs are still open, in the same shape as 
 | --- | --- | --- |
 | [docs/tasks/001-filter-tasks-by-status.md](docs/tasks/001-filter-tasks-by-status.md) | Feature | Done. `GET /tasks?status=` |
 | [docs/tasks/002-task-due-dates.md](docs/tasks/002-task-due-dates.md) | Feature | Optional `dueOn`, plus `GET /tasks?overdue=true` |
-| [docs/tasks/003-trim-task-titles.md](docs/tasks/003-trim-task-titles.md) | Bug | Titles keep surrounding whitespace today |
+| [docs/tasks/003-trim-task-titles.md](docs/tasks/003-trim-task-titles.md) | Bug | Done. Titles are trimmed on create and update |
 
 ## Quality gates
 
