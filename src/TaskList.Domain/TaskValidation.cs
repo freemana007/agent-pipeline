@@ -16,6 +16,8 @@ public static class TaskValidation
         ["done"] = TaskState.Done,
     };
 
+    public static string? NormalizeTitle(string? title) => title;
+
     public static Dictionary<string, string[]> ValidateCreate(string? title, string? notes)
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
