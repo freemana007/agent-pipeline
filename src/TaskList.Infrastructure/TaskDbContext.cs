@@ -21,6 +21,7 @@ public sealed class TaskDbContext : DbContext
         task.Property(item => item.Title).HasMaxLength(TaskValidation.MaxTitleLength).IsRequired();
         task.Property(item => item.Notes).HasMaxLength(TaskValidation.MaxNotesLength).IsRequired();
         task.Property(item => item.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+        task.Property(item => item.DueOn);
         task.Property(item => item.CreatedAt).IsRequired();
         task.Property(item => item.UpdatedAt).IsRequired();
     }

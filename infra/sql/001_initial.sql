@@ -12,7 +12,14 @@ BEGIN
         Title NVARCHAR(120) NOT NULL,
         Notes NVARCHAR(2000) NOT NULL,
         Status NVARCHAR(16) NOT NULL,
+        DueOn DATE NULL,
         CreatedAt DATETIMEOFFSET NOT NULL,
         UpdatedAt DATETIMEOFFSET NOT NULL
     );
+END
+
+-- Task 002: due dates. Adds the column to databases created before it existed.
+IF COL_LENGTH(N'dbo.Tasks', N'DueOn') IS NULL
+BEGIN
+    ALTER TABLE dbo.Tasks ADD DueOn DATE NULL;
 END

@@ -21,12 +21,22 @@ public static class TaskValidation
     /// </summary>
     public static string? NormalizeTitle(string? title) => title?.Trim();
 
-    public static Dictionary<string, string[]> ValidateCreate(string? title, string? notes)
+    public static Dictionary<string, string[]> ValidateCreate(string? title, string? notes, string? dueOn = null)
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         ValidateTitle(title, errors);
         ValidateNotes(notes, errors);
         return Freeze(errors);
+    }
+
+    // STUB for the failing-tests commit. Replaced by the real rules in the next commit.
+    public static DateOnly ParseDueOn(string dueOn) => default;
+
+    // STUB for the failing-tests commit.
+    public static Dictionary<string, string[]> ValidateOverdueFilter(string? overdue, out bool value)
+    {
+        value = false;
+        return new Dictionary<string, string[]>(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -52,7 +62,7 @@ public static class TaskValidation
         };
     }
 
-    public static Dictionary<string, string[]> ValidateUpdate(string? title, string? notes, bool anyFieldSet)
+    public static Dictionary<string, string[]> ValidateUpdate(string? title, string? notes, bool anyFieldSet, string? dueOn = null)
     {
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         if (!anyFieldSet)
