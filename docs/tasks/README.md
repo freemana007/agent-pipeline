@@ -5,7 +5,7 @@ These are written in the same shape as `.github/ISSUE_TEMPLATE/`. An agent shoul
 | Spec | Kind | State |
 | --- | --- | --- |
 | [001-filter-tasks-by-status.md](001-filter-tasks-by-status.md) | Feature | Done |
-| [002-task-due-dates.md](002-task-due-dates.md) | Feature | Open |
+| [002-task-due-dates.md](002-task-due-dates.md) | Feature | Done |
 | [003-trim-task-titles.md](003-trim-task-titles.md) | Bug | Done |
 
 `GET /tasks?status=` is already in the API. A due-date change must AND with that filter when both query parameters are present. It must not reimplement status filtering.
